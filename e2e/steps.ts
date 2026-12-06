@@ -52,7 +52,7 @@ export async function register(page: Page, email: string, a: Address) {
   await form.getByLabel("State").fill(a.region);
   await form.getByLabel("ZIP code").fill(a.zip);
   await form.getByLabel("Country code").fill(a.country);
-  await form.getByRole("button", { name: "Create your account" }).click();
+  await form.getByRole("button", { name: "Create your business account" }).click();
   await expect(page.getByText(email)).toBeVisible({ timeout: 20_000 });
 }
 

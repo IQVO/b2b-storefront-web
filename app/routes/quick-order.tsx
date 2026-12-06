@@ -8,6 +8,17 @@ import { getCart, placeQuickOrder } from "~/lib/queries.ts";
 import { MAX_CART_QUANTITY, MAX_LINES, parseLines } from "~/lib/quick-lines.ts";
 import type { QuickOrder } from "~/lib/types.ts";
 
+// Client-rendered like the other pages with a form (cart, account): a form submitted before hydration would be a
+// plain browser POST to a route that has no server action, so nothing is shown until React owns the page.
+export function clientLoader() {
+  return null;
+}
+clientLoader.hydrate = true as const;
+
+export function HydrateFallback() {
+  return <p className="page" aria-busy="true">Loading the quick order…</p>;
+}
+
 export function meta() {
   return [{ title: "Quick order · Crateway Business" }];
 }

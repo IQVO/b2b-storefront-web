@@ -20,7 +20,7 @@ Each entry is a symptom, the cause in code, how to check it and the fix. The dep
 ### `/api/b2b-storefront/...` answers 503 `application/problem+json`
 
 - **Cause**: the in-server proxy (`server/proxy.ts`) could not reach `BFF_URL`, or the connection failed. The body is `{"type":"/problems/upstream-unavailable","title":"The store is temporarily unavailable","status":503}`. If the response had already started, the connection is destroyed instead.
-- **Timeout**: an upstream that does not answer within 20 s (30 s for `POST /api/b2b-storefront/assistant/turns`) answers `504` with `{"type":"/problems/gateway-timeout",...}` instead.
+- **Timeout**: an upstream that does not answer within 20 s answers `504` with `{"type":"/problems/gateway-timeout",...}` instead.
 - **Check**: the same `fetch` as above from the pod; DNS and Service name of the BFF; `kubectl get cm b2b-storefront-web -o yaml` for `BFF_URL`.
 - **Fix**: same as above. In a cluster the gateway normally routes `/api/b2b-storefront` straight to the BFF, so a 503 with this body means the request came through this server's proxy (a port-forward, a direct hit, or a gateway rule that sends the prefix to the web).
 

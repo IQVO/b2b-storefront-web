@@ -73,7 +73,7 @@ test("a declined payment keeps the shopper on checkout", async ({ page }) => {
 
 test("orders -> detail with promise and tracker -> cancel", async ({ page }) => {
   await signIn(page, email);
-  await page.getByRole("link", { name: /Returns/ }).click();
+  await page.getByRole("link", { name: /Track and Orders/ }).click();
   await expect(page.getByRole("heading", { name: "Your Orders" })).toBeVisible();
   await expect(page.getByText(/^Arriving /).first()).toBeVisible();
   await page.getByRole("link", { name: /^ord-/ }).first().click();

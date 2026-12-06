@@ -14,10 +14,10 @@ A frontend has no database or broker to integration-test; what protects it is a 
 | Lint and types | eslint, `react-router typegen` + `tsc --noEmit` | whole repo | n/a | no |
 | Unit and component | vitest 5, jsdom, Testing Library | `app/**/*.test.{ts,tsx}` | 160 `it`/`test` declarations over 23 files (a static count; `each` tables expand at run time) | no |
 | Loader and action | vitest + React Router `createRoutesStub` | `app/routes/*.test.ts(x)` | `loaders.test.ts` 6, `actions.test.ts` 15, `pages.test.tsx` 18, `pages2.test.tsx` 18 | no |
-| Server and stub | vitest (node APIs) | `server/proxy.test.ts` (5), `server/stub.test.ts` (12, 7 of them the assistant turn contract) | 17 | no |
+| Server and stub | vitest (node APIs) | `server/proxy.test.ts` (5), `server/stub.test.ts` (the stub's contract, including the quick-order and bulk-quote routes) | 17 | no |
 | Sensor logic | vitest | `scripts/bundle-scan.test.ts` | 1 | no |
 | Bundle sensor | `scripts/check-bundle.mjs` | over `build/client` | CI job `no-network-url-in-bundle` | no |
-| End-to-end | Playwright (chromium) | `e2e/*.spec.ts` | 7 journeys (2 of them the assistant drawer) + 3 security checks run in CI; 1 live purchase skipped unless `E2E_LIVE=1` | stub by default, real BFF with `E2E_BASE_URL` |
+| End-to-end | Playwright (chromium) | `e2e/*.spec.ts` | 13 specs (the business journey included) run in CI; 1 live purchase skipped unless `E2E_LIVE=1` | stub by default, real BFF with `E2E_BASE_URL` |
 | Performance | Lighthouse CI | `lighthouserc.cjs` | 4 URLs x mobile and desktop x 3 runs | stub |
 | Chart | `helm`, bash and Python | `charts/b2b-storefront-web/tests/` | `render_test.sh`, `test_service_selectors.py` | no |
 | Agent harness | Python | `scripts/harness/` | `guide_lint.py`, `repo_lint.py`, `test_hook.py`, `test_red_issue.py`, `test_repo_lint.py` | no |
@@ -71,8 +71,8 @@ Rules from the repo's own guide (`.claude/skills/how-to-test/SKILL.md`): a bundl
 | `journeys.spec.ts` | a declined payment | the shopper stays on checkout with the declined alert |
 | `journeys.spec.ts` | orders, detail with promise and tracker, cancel | the order goes from Placed to Cancelled |
 | `journeys.spec.ts` | department navigation | filters by category id, facets show names not ids, every `/api/*` call starts with `/api/b2b-storefront/` |
-| `assistant.spec.ts` | ask the assistant, add its proposal | the header button opens the drawer (focus in the textarea), a question answers the desk lamp card and one add-to-cart proposal from the stub's deterministic turn, the click adds it and the header badge counts it, the second turn sends the whole transcript and hands off to `/cart`, the transcript is in `sessionStorage` only; Escape closes the drawer and returns focus |
-| `cart-link.spec.ts` | `?cartId=` on `/cart` and `/checkout` (the BFF's MCP `continue_url`) | opens that cart in a browser that has none, replaces the visitor's own cart, strips the id from the URL, checks out that cart; an unknown, malformed or ordered id shows the empty cart and never the visitor's own |
+| `business.spec.ts` | bulk quote, quick order with a refused line, cart, checkout | the quote shows totals and charges; a quantity over 99 is refused on the page; two of three pasted lines are added and the refused one is named; the shared cart, delivery choice and checkout complete; no `/api/b2b-storefront` response with status 400 or above |
+| `cart-link.spec.ts` | `?cartId=` on `/cart` and `/checkout` (a hand-off link from another client) | opens that cart in a browser that has none, replaces the visitor's own cart, strips the id from the URL, checks out that cart; an unknown, malformed or ordered id shows the empty cart and never the visitor's own |
 | `security.spec.ts` | strict CSP | the header has `default-src 'none'`, a nonce `script-src`, no `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`; seven pages load with no CSP console violation |
 | `security.spec.ts` | department illustrations | served by this origin as `image/svg+xml` |
 | `security.spec.ts` | in-doubt payment | the "Time out" scenario shows "placing your order" and then settles on the confirmation |
