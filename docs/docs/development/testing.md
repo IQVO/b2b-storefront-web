@@ -76,6 +76,7 @@ Rules from the repo's own guide (`.claude/skills/how-to-test/SKILL.md`): a bundl
 | `security.spec.ts` | strict CSP | the header has `default-src 'none'`, a nonce `script-src`, no `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`; seven pages load with no CSP console violation |
 | `security.spec.ts` | department illustrations | served by this origin as `image/svg+xml` |
 | `security.spec.ts` | in-doubt payment | the "Time out" scenario shows "placing your order" and then settles on the confirmation |
+| `live-business.spec.ts` | the business purchase on the live network | skipped unless `E2E_LIVE=1` (`npm run e2e:live:business`); bulk quote, quick order of three real items through the quote's button, cart, delivery choice, Approve checkout, order id and promise window |
 | `live-purchase.spec.ts` | buy on the live network | skipped unless `E2E_LIVE=1`; product, promise, registration, delivery choice, Approve checkout, same promise window on confirmation and order detail |
 
 Shared steps (`addToCart`, `register`, `signIn`, `chooseDelivery`, `checkout`, `seePromise`) live in `e2e/steps.ts`.
