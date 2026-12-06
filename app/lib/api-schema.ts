@@ -172,7 +172,7 @@ export interface paths {
   "/quick-orders": {
     /**
      * Add a pasted list of lines to the cart in one submit
-     * @description The business buyer's quick-order form. The page sends up to 50 distinct catalogItemIds with a quantity of 1 to 999 each. The BFF opens a cart when the b2b_state cookie has none (owned by the cookie's shopper, as POST /carts does and stored in the cookie) and then relays one shopping-cart POST /carts/{id}/lines per line, in request order, each with an upstream Idempotency-Key minted from the route, the subject, the page's key and the line number, so a retry of the same submit replays the lines the cart already took. It is NOT atomic: each line is its own cart command. The answer lists the lines added and the lines the cart refused (status and the provider's problem+json, relayed unchanged), and is a 200 even when some lines were refused. When the cart service cannot answer after the cart exists, the lines not yet tried are listed as rejected with status 503 or 504; when it cannot answer before a cart exists the answer is the edge problem 503 or 504. A body that breaks the limits answers 422 validation-failed before any upstream call.
+     * @description The business buyer's quick-order form. The page sends up to 50 distinct catalogItemIds with a quantity of 1 to 99 each (shopping-cart's own line limit). The BFF opens a cart when the b2b_state cookie has none (owned by the cookie's shopper, as POST /carts does and stored in the cookie) and then relays one shopping-cart POST /carts/{id}/lines per line, in request order, each with an upstream Idempotency-Key minted from the route, the subject, the page's key and the line number, so a retry of the same submit replays the lines the cart already took. It is NOT atomic: each line is its own cart command. The answer lists the lines added and the lines the cart refused (status and the provider's problem+json, relayed unchanged), and is a 200 even when some lines were refused. When the cart service cannot answer after the cart exists, the lines not yet tried are listed as rejected with status 503 or 504; when it cannot answer before a cart exists the answer is the edge problem 503 or 504. A body that breaks the limits answers 422 validation-failed before any upstream call.
      */
     post: operations["placeQuickOrder"];
   };
@@ -327,7 +327,7 @@ export interface components {
       code: "DESTINATION_NOT_SERVED" | "ITEM_QUANTITY_NOT_AVAILABLE" | "DELIVERY_SLA_UNAVAILABLE" | "NODE_CAPACITY_EXHAUSTED" | "PAST_ORDER_DEADLINE";
     };
     QuickOrderRequest: {
-      /** @description The lines of the quick-order form; each catalogItemId appears once. More than 50, none, or a duplicate answers 422 validation-failed. */
+      /** @description The lines of the quick-order form; each catalogItemId appears once. More than 50, none, a duplicate or a quantity above 99 answers 422 validation-failed. */
       lines: {
           catalogItemId: string;
           quantity: number;
@@ -1084,7 +1084,7 @@ export interface operations {
   };
   /**
    * Add a pasted list of lines to the cart in one submit
-   * @description The business buyer's quick-order form. The page sends up to 50 distinct catalogItemIds with a quantity of 1 to 999 each. The BFF opens a cart when the b2b_state cookie has none (owned by the cookie's shopper, as POST /carts does and stored in the cookie) and then relays one shopping-cart POST /carts/{id}/lines per line, in request order, each with an upstream Idempotency-Key minted from the route, the subject, the page's key and the line number, so a retry of the same submit replays the lines the cart already took. It is NOT atomic: each line is its own cart command. The answer lists the lines added and the lines the cart refused (status and the provider's problem+json, relayed unchanged), and is a 200 even when some lines were refused. When the cart service cannot answer after the cart exists, the lines not yet tried are listed as rejected with status 503 or 504; when it cannot answer before a cart exists the answer is the edge problem 503 or 504. A body that breaks the limits answers 422 validation-failed before any upstream call.
+   * @description The business buyer's quick-order form. The page sends up to 50 distinct catalogItemIds with a quantity of 1 to 99 each (shopping-cart's own line limit). The BFF opens a cart when the b2b_state cookie has none (owned by the cookie's shopper, as POST /carts does and stored in the cookie) and then relays one shopping-cart POST /carts/{id}/lines per line, in request order, each with an upstream Idempotency-Key minted from the route, the subject, the page's key and the line number, so a retry of the same submit replays the lines the cart already took. It is NOT atomic: each line is its own cart command. The answer lists the lines added and the lines the cart refused (status and the provider's problem+json, relayed unchanged), and is a 200 even when some lines were refused. When the cart service cannot answer after the cart exists, the lines not yet tried are listed as rejected with status 503 or 504; when it cannot answer before a cart exists the answer is the edge problem 503 or 504. A body that breaks the limits answers 422 validation-failed before any upstream call.
    */
   placeQuickOrder: {
     parameters: {

@@ -608,7 +608,7 @@ paths:
       summary: Add a pasted list of lines to the cart in one submit
       description: >-
         The business buyer's quick-order form. The page sends up to 50 distinct
-        catalogItemIds with a quantity of 1 to 999 each. The BFF opens a cart
+        catalogItemIds with a quantity of 1 to 99 each (shopping-cart's own line limit). The BFF opens a cart
         when the b2b_state cookie has none (owned by the cookie's shopper, as
         POST /carts does and stored in the cookie) and then relays one
         shopping-cart POST /carts/{id}/lines per line, in request order, each
@@ -985,14 +985,14 @@ components:
           type: array
           minItems: 1
           maxItems: 50
-          description: The lines of the quick-order form; each catalogItemId appears once. More than 50, none, or a duplicate answers 422 validation-failed.
+          description: The lines of the quick-order form; each catalogItemId appears once. More than 50, none, a duplicate or a quantity above 99 answers 422 validation-failed.
           items:
             type: object
             required: [catalogItemId, quantity]
             additionalProperties: false
             properties:
               catalogItemId: {type: string, minLength: 1, maxLength: 64}
-              quantity: {type: integer, minimum: 1, maximum: 999}
+              quantity: {type: integer, minimum: 1, maximum: 99}
     QuickOrder:
       type: object
       required: [cartId, added, rejected]
