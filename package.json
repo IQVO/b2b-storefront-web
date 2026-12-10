@@ -17,6 +17,7 @@
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
     "e2e:live": "E2E_BASE_URL=${E2E_BASE_URL:-http://b2b.localhost} E2E_LIVE=1 playwright test e2e/live-purchase.spec.ts",
+    "e2e:live:business": "E2E_BASE_URL=${E2E_BASE_URL:-http://b2b.localhost} E2E_LIVE=1 playwright test e2e/live-business.spec.ts",
     "check:bundle": "node scripts/check-bundle.mjs",
     "gen:api": "openapi-typescript openapi/b2b-storefront-bff.yaml -o app/lib/api-schema.ts",
     "check:api": "node scripts/check-api-types.mjs",
@@ -32,7 +33,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@lhci/cli": "0.16.1",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@react-router/dev": "8.5.3",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
