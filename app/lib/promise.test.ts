@@ -30,6 +30,18 @@ describe("delivery promise selection", () => {
     const sameDayTwo: DeliveryTier = { ...two, deliverByEarliest: "2026-10-31T18:00:00Z", deliverByLatest: "2026-10-31T19:00:00Z" };
     expect(pickPromise([sameDayTwo, sameDayStd], 3999)).toMatchObject({ main: { tier: "STANDARD" }, fastest: null });
   });
+  it("does not depend on the order the BFF lists tiers in when two tiers arrive in the same window", () => {
+    // Shrunk counterexample from promise.prop.test.ts: two tiers tie on arrival, only the charge differs.
+    const win = { deliverByEarliest: "2030-01-01T12:00:00.000Z", deliverByLatest: "2030-01-02T12:00:00.000Z" };
+    const sameDay: DeliveryTier = { tier: "SAME_DAY", ...win };
+    const twoDay: DeliveryTier = { tier: "TWO_DAY", ...win, charge: usd(500) };
+    const free: DeliveryTier = { tier: "CONSOLIDATED", deliverByEarliest: "2030-01-02T00:00:00.000Z", deliverByLatest: "2030-01-02T12:00:00.000Z", freeOver: usd(0) };
+    expect(pickPromise([sameDay, twoDay, free], 0)?.fastest).toMatchObject({ tier: "TWO_DAY", chargeMinor: 500 });
+    expect(pickPromise([twoDay, sameDay, free], 0)?.fastest).toMatchObject({ tier: "TWO_DAY", chargeMinor: 500 });
+    // equal in everything but the label: the faster tier leads, whatever the input order
+    expect(pickPromise([{ ...twoDay, tier: "STANDARD" }, twoDay], 0)?.main.tier).toBe("TWO_DAY");
+    expect(pickPromise([twoDay, { ...twoDay, tier: "STANDARD" }], 0)?.main.tier).toBe("TWO_DAY");
+  });
   it("labels tiers and charges", () => {
     expect(tierLabel("NEXT_DAY")).toBe("Next-Day Delivery");
     expect(tierLabel("OTHER")).toBe("OTHER");

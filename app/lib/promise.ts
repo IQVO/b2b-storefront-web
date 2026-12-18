@@ -48,8 +48,10 @@ export function pickPromise(tiers: DeliveryTier[], orderMinor: number, currency 
   const opts = tiers.map((t) => toOption(t, orderMinor, currency));
   const cost = (o: PromiseOption) => o.chargeMinor ?? Number.MAX_SAFE_INTEGER;
   const byArrival = (a: PromiseOption, b: PromiseOption) => a.latest.localeCompare(b.latest) || a.earliest.localeCompare(b.earliest);
-  const main = [...opts].sort((a, b) => cost(a) - cost(b) || byArrival(a, b))[0] as PromiseOption;
-  const fastest = [...opts].sort(byArrival)[0] as PromiseOption;
+  // Ties end on the tier's speed, so the answer never depends on the order the BFF lists the tiers in.
+  const bySpeed = (a: PromiseOption, b: PromiseOption) => speedOf(a.tier) - speedOf(b.tier);
+  const main = [...opts].sort((a, b) => cost(a) - cost(b) || byArrival(a, b) || bySpeed(a, b))[0] as PromiseOption;
+  const fastest = [...opts].sort((a, b) => byArrival(a, b) || cost(a) - cost(b) || bySpeed(a, b))[0] as PromiseOption;
   // A faster tier that lands on the same promised day(s) adds nothing for the shopper.
   const sameDays = sameWindow(fastest, main);
   return { main, fastest: fastest.tier === main.tier || sameDays ? null : fastest };
