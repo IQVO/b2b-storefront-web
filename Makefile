@@ -1,7 +1,7 @@
 # Makefile for b2b-storefront-web: thin wrappers over npm so `make check` works in every fleet repo.
-.PHONY: help install lint typecheck test coverage build bundle-check e2e lighthouse check check-all
+.PHONY: help install lint typecheck test prop coverage build bundle-check e2e lighthouse check check-all
 help:
-	@echo "targets: install lint typecheck test coverage build bundle-check e2e lighthouse check check-all check-fast guide-lint harness-test"
+	@echo "targets: install lint typecheck test prop coverage build bundle-check e2e lighthouse check check-all check-fast guide-lint harness-test"
 install:
 	npm ci
 lint:
@@ -10,6 +10,9 @@ typecheck:
 	npm run typecheck
 test:
 	npm test
+# Same selection as the CI job prop-fuzz. FC_RUNS raises the case count (default 2000 here, 200 in `npm test`).
+prop:
+	FC_RUNS=$${FC_RUNS:-2000} npm run test:prop
 coverage: ## vitest with the coverage thresholds in vitest.config.ts
 	npm run test:coverage
 build:

@@ -45,6 +45,24 @@ jobs:
       - run: npm run test:coverage
       - run: npm run build
 
+  # Property-based tests (fast-check, *.prop.test.ts[x]) at 10x the case count of `npm test`.
+  # They also run inside `web` (coverage) at the default 200; this job is the deeper pass (see PBT.md).
+  # A failure prints fast-check's seed and the shrunk counterexample: replay with FC_SEED=<seed> npm run test:prop.
+  prop-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Property tests (FC_RUNS=2000)
+        env:
+          FC_RUNS: "2000"
+        run: npm run test:prop -- --reporter=default
+
   # File-length budget: at most 300 lines of code per production TypeScript
   # file (oxlint eslint/max-lines; comments and blank lines are not counted;
   # config in .oxlintrc.file-length.json, separate from the main lint config).
