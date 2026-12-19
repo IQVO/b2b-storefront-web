@@ -58,6 +58,12 @@ describe("ProblemAlert", () => {
     expect(problemMessage(p(409, "other"))).toBe("D");
     expect(problemMessage(new Error("boom"))).toMatch(/Something went wrong/);
   });
+  it("never shows a blank message: an empty detail falls back to the title, then to the generic text", () => {
+    // Shrunk counterexample from ProblemAlert.prop.test.ts: { type: "", title: "", status: 0 }.
+    expect(problemMessage(new ApiError(100, { type: "", title: "", status: 0 }))).toBe("The request could not be completed.");
+    expect(problemMessage(new ApiError(409, { type: "/problems/other", title: "T", status: 409, detail: "" }))).toBe("T");
+    expect(problemMessage(new ApiError(100, { type: "", title: "", status: 0, detail: " " }))).toBe("The request could not be completed.");
+  });
   it("renders nothing without an error", () => {
     const { container } = render(<ProblemAlert error={null} />);
     expect(container).toBeEmptyDOMElement();
