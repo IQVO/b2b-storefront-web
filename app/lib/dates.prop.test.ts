@@ -19,7 +19,7 @@ describe("dates", () => {
   it.prop([zone], params)("zoneFor is idempotent and always names a zone this runtime accepts", (tz) => {
     const z = zoneFor(tz);
     expect(zoneFor(z)).toBe(z);
-    expect(() => new Intl.DateTimeFormat("en-US", { timeZone: z })).not.toThrow();
+    expect(oracleFormatter(z).resolvedOptions().timeZone).toBeTruthy(); // constructible (a bad zone throws RangeError)
     if (!tz) expect(z).toBe(FALLBACK_TIME_ZONE);
   });
 
@@ -58,9 +58,22 @@ describe("dates", () => {
 
   it.prop([iso, fc.constantFrom(...ZONES)], params)("formatHour omits minutes iff the instant is on the hour in that zone, and has no narrow no-break space", (i, tz) => {
     const h = formatHour(i, tz);
-    const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).formatToParts(new Date(i));
+    const parts = oracleFormatter(tz).formatToParts(new Date(i));
     const minute = parts.find((p) => p.type === "minute")?.value;
     expect(h.includes(":")).toBe(minute !== "00");
     expect(h).not.toMatch(/[\u202f\u00a0]/);
   });
 });
+
+// The oracle's own hour:minute formatter, one per zone (zoneFor and ZONES yield a finite set): a new
+// Intl.DateTimeFormat per case holds native ICU memory the nightly's 50000 cases never give back (PBT.md
+// "Nightly memory").
+const oracleFormatters = new Map<string, Intl.DateTimeFormat>();
+function oracleFormatter(tz: string): Intl.DateTimeFormat {
+  let f = oracleFormatters.get(tz);
+  if (f === undefined) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+    oracleFormatters.set(tz, f);
+  }
+  return f;
+}
