@@ -13,10 +13,32 @@ export function fcRuns(fallback = 200): number {
   return Number.isInteger(raw) && raw > 0 ? raw : fallback;
 }
 
-export function fcParams(): { numRuns: number; seed?: number } {
-  const seed = Number(process.env["FC_SEED"]);
-  return Number.isInteger(seed) && process.env["FC_SEED"] !== "" ? { numRuns: fcRuns(), seed } : { numRuns: fcRuns() };
+/**
+ * Seed of every property under StrykerJS (`npm run test:mutation`; Stryker sets STRYKER_MUTATOR_WORKER in its
+ * workers). `@fast-check/vitest` names a property test "<label> (with seed=<seed>)": with a random seed the name
+ * differs between Stryker's dry run and each mutant run, Stryker's per-test filter then matches nothing and every
+ * `it.prop` is silently skipped, so the mutants it would kill survive. A fixed seed keeps the names stable.
+ * `FC_SEED` replays a failure outside Stryker (and wins inside it).
+ */
+export const STRYKER_SEED = 20261219;
+
+export function fcSeed(): number | undefined {
+  const given = process.env["FC_SEED"];
+  const raw = given !== undefined && given !== "" ? given : process.env["STRYKER_MUTATOR_WORKER"] === undefined ? undefined : String(STRYKER_SEED);
+  const n = Number(raw);
+  return raw !== undefined && Number.isInteger(n) ? n : undefined;
 }
+
+export function fcParams(): { numRuns: number; seed?: number } {
+  const seed = fcSeed();
+  return seed === undefined ? { numRuns: fcRuns() } : { numRuns: fcRuns(), seed };
+}
+
+/** The case count of this run (FC_RUNS or the default). */
+export const FC_RUNS: number = fcRuns();
+
+/** Runs for the stateful (model-based) properties: one case is a whole command sequence. */
+export const P_STATEFUL: { numRuns: number; seed?: number } = fcParams();
 
 /** Per-test timeout: async/model-based properties scale with FC_RUNS. */
 export const PROP_TIMEOUT_MS = 30 * 60 * 1000;

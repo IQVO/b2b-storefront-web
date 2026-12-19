@@ -76,6 +76,24 @@ describe("BFF operations hit only /api/b2b-storefront with the documented verbs"
     expect(last().headers["Idempotency-Key"]).toBe("act-1");
   });
 
+  it("every keyed command (POST/PATCH) sends the caller's per-click action id as its Idempotency-Key", async () => {
+    const keyed: [string, () => Promise<unknown>][] = [
+      ["createCart", () => q.createCart("act-2")],
+      ["addCartLine", () => q.addCartLine("c1", "i1", 1, "act-2")],
+      ["setLineQuantity", () => q.setLineQuantity("c1", "i1", 3, "act-2")],
+      ["quoteCartDelivery", () => q.quoteCartDelivery("c1", "act-2")],
+      ["confirmCheckout", () => q.confirmCheckout("s1", "tok_visa", "act-2")],
+      ["cancelOrder", () => q.cancelOrder("o1", "changed my mind", "act-2")],
+      ["quoteBulkDelivery", () => q.quoteBulkDelivery("787", [{ catalogItemId: "i1", quantity: 2 }], "act-2")],
+      ["registerShopper", () => q.registerShopper({ email: "a@b.test" }, "act-2")],
+      ["addMyAddress", () => q.addMyAddress({ line1: "1 Main St" }, "act-2")],
+    ];
+    for (const [name, run] of keyed) {
+      await run();
+      expect([name, last().headers["Idempotency-Key"]]).toEqual([name, "act-2"]);
+    }
+  });
+
   it("sends the quick order with the per-click key; its deadline outlasts the BFF's 15 s confirm budget", async () => {
     await q.placeQuickOrder([{ catalogItemId: "i1", quantity: 2 }], "act-7");
     expect(last().headers["Idempotency-Key"]).toBe("act-7");

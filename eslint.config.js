@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: [".opencode/", ".claude/", ".codex/", ".agents/", "build/", ".react-router/", "coverage/", "node_modules/", "docs/", ".lighthouseci/", "playwright-report/", "test-results/", "app/lib/api-schema.ts"] },
+  { ignores: [".opencode/", ".claude/", ".codex/", ".agents/", "build/", ".react-router/", "coverage/", "node_modules/", "docs/", ".lighthouseci/", "playwright-report/", "test-results/", "reports/", ".stryker-tmp/", "stryker.config.json", "app/lib/api-schema.ts"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   reactHooks.configs.flat["recommended-latest"],

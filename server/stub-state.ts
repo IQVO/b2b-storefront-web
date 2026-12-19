@@ -24,6 +24,8 @@ export interface StubSession {
   orderId: string | null;
   polls: number;
   version: number;
+  /** The cart's version when the session opened (a later change means REQUOTE_REQUIRED). */
+  cartVersion: number;
 }
 
 export interface StubOrder {

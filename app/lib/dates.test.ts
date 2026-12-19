@@ -63,7 +63,17 @@ describe("independence from the runtime's zone", () => {
     else process.env["TZ"] = saved;
   });
 
-  it("renders the same text whatever zone the server or browser runs in", () => {
+  // Setting TZ re-zones Intl only in a process's main thread: in a worker thread (StrykerJS's vitest runner runs
+  // the tests in threads) the zone stays put, so the test cannot run there. `npm test` (forks) always runs it.
+  const canSetTz = (() => {
+    process.env["TZ"] = "Asia/Tokyo";
+    const ok = new Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Tokyo";
+    if (saved === undefined) delete process.env["TZ"];
+    else process.env["TZ"] = saved;
+    return ok;
+  })();
+
+  it.skipIf(!canSetTz && process.env["STRYKER_MUTATOR_WORKER"] !== undefined)("renders the same text whatever zone the server or browser runs in", () => {
     const seen = new Set<string>();
     for (const tz of ["Asia/Tokyo", "Pacific/Honolulu", "UTC"]) {
       process.env["TZ"] = tz;

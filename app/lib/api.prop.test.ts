@@ -13,10 +13,18 @@ const fetchOf = (status: number, body: string) => respond(status, body) as unkno
 
 describe("seg / query", () => {
   const routeChars = fc.string({ unit: fc.constantFrom(..."/?#&=:%@+ \t\n.a1;\\") });
-  it.prop([fc.oneof(fc.string({ unit: "binary" }), routeChars)], params)("seg round-trips and can never alter the route", (id) => {
+  const isDotSegment = (id: string) => id === "." || id === "..";
+  const traversal = fc.constantFrom(".", "..", "%2e%2e", "%2E", "../..", "a/../b", "/", "\\");
+  it.prop([fc.oneof(fc.string({ unit: "binary" }), routeChars, traversal)], params)("seg round-trips and can never alter the route", (id) => {
     const s = seg(id);
-    expect(decodeURIComponent(s)).toBe(id);
+    // The two dot segments are the one exception to the round trip: they go out as literal text ("%2E" per dot).
+    expect(decodeURIComponent(s)).toBe(isDotSegment(id) ? id.replaceAll(".", "%2E") : id);
     expect(s).not.toMatch(/[/?#\s]/);
+    // As a path segment of a real URL it stays exactly one segment of the same route: no dot-segment climb.
+    const url = new URL(`${API_BASE}/carts/${s}/lines`, "http://x.test");
+    expect(url.pathname.split("/")).toHaveLength(`${API_BASE}/carts/x/lines`.split("/").length);
+    expect(url.pathname.startsWith(`${API_BASE}/carts/`) && url.pathname.endsWith("/lines")).toBe(true);
+    expect(url.search + url.hash).toBe("");
   });
 
   it.prop(
