@@ -31,8 +31,24 @@ const isDateOnly = (iso: string) => DATE_ONLY.test(iso);
 // ICU builds differ on the space before AM/PM (U+202F or U+00A0); one plain space keeps server and browser text equal.
 const plain = (s: string) => s.replace(/[\u202f\u00a0]/g, " ");
 
+// Building an Intl.DateTimeFormat loads ICU data and allocates native memory the JS heap does not account for, and
+// the formatters below call it several times per rendered date. A formatter is immutable and fully determined by
+// (LOCALE, opts, resolved zone), so one is built per distinct triple and reused. `zoneFor` only returns zones this
+// runtime accepts (else UTC), so the key space is small; the cap is a safety net against a pathological stream of
+// case-variant zone names, and past it the oldest entry is dropped (the formatter is simply rebuilt on demand).
+const FORMATTER_CACHE_MAX = 512;
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 function formatter(iso: string, opts: Intl.DateTimeFormatOptions, timeZone?: string | null): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(LOCALE, { ...opts, timeZone: isDateOnly(iso) ? FALLBACK_TIME_ZONE : zoneFor(timeZone) });
+  const zone = isDateOnly(iso) ? FALLBACK_TIME_ZONE : zoneFor(timeZone);
+  const key = `${zone}\u0000${JSON.stringify(opts)}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(LOCALE, { ...opts, timeZone: zone });
+    if (formatters.size >= FORMATTER_CACHE_MAX) formatters.delete(formatters.keys().next().value as string);
+    formatters.set(key, f);
+  }
+  return f;
 }
 
 function fmt(iso: string, opts: Intl.DateTimeFormatOptions, timeZone?: string | null): string {
