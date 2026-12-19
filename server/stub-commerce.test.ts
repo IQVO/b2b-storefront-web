@@ -4,7 +4,7 @@ import { accountRoutes, checkoutRoutes } from "./stub-commerce.ts";
 import { cartRoutes, type Ctx, type Reply, type State } from "./stub.ts";
 import { newStore } from "./stub-state.ts";
 
-// Regression tests for the finding of the stub model test (PBT.md, finding 6): one cart was ordered twice.
+// Regression tests for the findings of the stub model test (PBT.md, findings 6 and 7).
 const store = newStore();
 const state: State = {};
 function send(method: string, path: string, body: Record<string, unknown> = {}): Reply {
@@ -51,5 +51,16 @@ describe("stub checkout: one cart is ordered once", () => {
     send("GET", `/checkout/${c}`);
     expect(body(send("GET", `/checkout/${c}`))["state"]).toBe("EXPIRED");
     expect(store.orders.size).toBe(orders + 1);
+  });
+
+  it("a cart changed after its checkout opened is not placed with the new lines and the old total: REQUOTE_REQUIRED (finding 7)", () => {
+    const orders = store.orders.size;
+    const { cartId, address } = readyCart();
+    const sessionId = String(body(send("POST", "/checkout", { cartId, shipToAddressId: address }))["sessionId"]);
+    send("POST", `/carts/${cartId}/lines`, { catalogItemId: "item-kettle", quantity: 1 });
+    const confirmed = body(send("POST", `/checkout/${sessionId}/confirmations`, { paymentMethodToken: "tok_visa" }));
+    expect([confirmed["state"], confirmed["orderId"]]).toEqual(["REQUOTE_REQUIRED", null]);
+    expect(store.orders.size).toBe(orders);
+    expect(body(send("GET", `/carts/${cartId}`))["state"]).toBe("OPEN");
   });
 });

@@ -27,7 +27,7 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
     const addressId = str(body["shipToAddressId"]);
     if (!shopper?.addresses.some((_, i) => `addr-${shopper.shopperId}-${i + 1}` === addressId)) return problem(422, "validation-failed", "Unknown saved address");
     const total = cartView(cart, byId).estimate.totalMinor;
-    const s = { sessionId: nextId(store, "sess"), cartId, shopperId: state.s, shipToAddressId: addressId, state: "OPEN", totalMinor: total, orderId: null, polls: 0, version: 1 };
+    const s = { sessionId: nextId(store, "sess"), cartId, shopperId: state.s, shipToAddressId: addressId, state: "OPEN", totalMinor: total, orderId: null, polls: 0, version: 1, cartVersion: cart.version };
     store.sessions.set(s.sessionId, s);
     ctx.setState.k = s.sessionId;
     return ok(session(s), 201);
@@ -60,9 +60,15 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
   return null;
 }
 
-function place(ctx: Ctx, s: { cartId: string; shopperId: string; state: string; orderId: string | null; totalMinor: number }): void {
+function place(ctx: Ctx, s: { cartId: string; shopperId: string; state: string; orderId: string | null; totalMinor: number; cartVersion: number }): void {
   const { store } = ctx;
   const cart = store.carts.get(s.cartId);
+  // The session priced the cart as it was when it opened: a cart changed since then is re-quoted, never placed
+  // with its new lines and the old total (checkout's REQUOTE_REQUIRED, which the web tells the shopper about).
+  if (cart?.version !== s.cartVersion) {
+    s.state = "REQUOTE_REQUIRED";
+    return;
+  }
   const offer = cart ? selectedOffer(cart) : undefined;
   const lineNos = (cart?.lines ?? []).map((_, i) => i + 1);
   // customer-ordering stores the promise as instants with the destination's zone; the cart quoted calendar days.
