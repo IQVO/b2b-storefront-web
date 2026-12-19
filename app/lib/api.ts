@@ -100,7 +100,9 @@ export async function optional<T>(p: Promise<T>): Promise<T | null> {
 
 /** Path segment for an upstream id: encoded, so an id can never alter the route. */
 export function seg(id: string): string {
-  return encodeURIComponent(id);
+  // "." and ".." survive encodeURIComponent, and a URL resolves them (also as %2E) to the parent route, so
+  // `/carts/${seg("..")}/lines` would become `/lines`. They are never a valid id: send them as literal text (a 404).
+  return encodeURIComponent(id === "." || id === ".." ? id.replaceAll(".", "%2E") : id);
 }
 
 export function query(params: Record<string, string | number | boolean | undefined | null>): string {

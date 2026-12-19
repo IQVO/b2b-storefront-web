@@ -46,6 +46,15 @@ describe("api", () => {
     expect(query({})).toBe("");
   });
 
+  it("sends the dot segments as literal text, so an id of '..' cannot climb to the parent route (regression)", () => {
+    // Shrunk counterexample of the route property: ".." -> /api/b2b-storefront/lines instead of /carts/../lines.
+    expect(seg(".")).toBe("%252E");
+    expect(seg("..")).toBe("%252E%252E");
+    expect(seg("a.b")).toBe("a.b");
+    expect(seg("...")).toBe("...");
+    expect(new URL(`${API_BASE}/carts/${seg("..")}/lines`, "http://x.test").pathname).toBe(`${API_BASE}/carts/%252E%252E/lines`);
+  });
+
   it("gives every call a deadline signal, overridable via timeoutMs", async () => {
     let seen: AbortSignal | null | undefined;
     const f = vi.fn().mockImplementation((_url: RequestInfo | URL, init?: RequestInit) => {
