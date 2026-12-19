@@ -69,7 +69,9 @@ runner can come close to the 30-minute budget. Shard ownership: `client` = `api.
 every page test), `session` = the stateful session modules (`cart-session`, `shopper`, `cart-link`, `action-id`,
 `checkout`, `destination`), `lib` = every other `app/**/*.ts` (so a new file is never left out), `server` = the server
 patterns. Simulated locally: each shard run with `--incremental` from a copy of the full run's incremental file, then
-`scripts/mutation-score.mjs` over the four shard reports gives the same 92.57 as the full run.
+`scripts/mutation-score.mjs` over the four shard reports gives the same 92.57 as the full run. The first run of this
+PR on GitHub runners (cold, no develop baseline yet) took 2.0 (client), 3.0 (session), 6.6 (lib) and 5.0 (server)
+minutes per shard, total score 92.66 (1895 killed, 12 timeouts, 119 survived, 32 without coverage).
 
 ## Score
 
