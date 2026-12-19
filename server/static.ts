@@ -31,28 +31,29 @@ export function serveStatic(root: string, req: IncomingMessage, res: ServerRespo
     Vary: "Accept-Encoding",
   };
   const accept = String(req.headers["accept-encoding"] ?? "");
-  const stream = createReadStream(file);
+  // Opened only when a body is sent: a HEAD answer that opened it and never read it leaked one descriptor per request.
+  const open = () => createReadStream(file);
   if (COMPRESSIBLE.has(ext) && size > 1024 && /\bbr\b/.test(accept)) {
     res.writeHead(200, { ...headers, "Content-Encoding": "br" });
     if (req.method === "HEAD") {
       res.end();
       return true;
     }
-    stream.pipe(createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })).pipe(res);
+    open().pipe(createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })).pipe(res);
   } else if (COMPRESSIBLE.has(ext) && size > 1024 && /\bgzip\b/.test(accept)) {
     res.writeHead(200, { ...headers, "Content-Encoding": "gzip" });
     if (req.method === "HEAD") {
       res.end();
       return true;
     }
-    stream.pipe(createGzip()).pipe(res);
+    open().pipe(createGzip()).pipe(res);
   } else {
     res.writeHead(200, { ...headers, "Content-Length": size });
     if (req.method === "HEAD") {
       res.end();
       return true;
     }
-    stream.pipe(res);
+    open().pipe(res);
   }
   return true;
 }
