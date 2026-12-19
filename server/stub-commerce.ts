@@ -22,7 +22,7 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
     if (!state.s) return needShopper();
     const cartId = str(body["cartId"]) || state.c || "";
     const cart = store.carts.get(cartId);
-    if (!cart || cart.lines.length === 0 || !cartView(cart, byId).checkoutReadiness.ready) return problem(409, "cart-not-ready", "The cart is not ready for checkout");
+    if (!cart || cart.state !== "OPEN" || cart.lines.length === 0 || !cartView(cart, byId).checkoutReadiness.ready) return problem(409, "cart-not-ready", "The cart is not ready for checkout");
     const shopper = store.shoppers.get(state.s);
     const addressId = str(body["shipToAddressId"]);
     if (!shopper?.addresses.some((_, i) => `addr-${shopper.shopperId}-${i + 1}` === addressId)) return problem(422, "validation-failed", "Unknown saved address");
@@ -37,7 +37,11 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
   const s = store.sessions.get(decodeURIComponent(m[1] ?? ""));
   if (!s) return problem(404, "not-found", "Checkout session not found");
   if (!m[2] && method === "GET") {
-    if (s.state === "PLACING" && ++s.polls >= 2) place(ctx, s);
+    // A placement in doubt whose cart was ordered meanwhile (through another session) never places a second order.
+    if (s.state === "PLACING" && ++s.polls >= 2) {
+      if (store.carts.get(s.cartId)?.state === "OPEN") place(ctx, s);
+      else s.state = "EXPIRED";
+    }
     return ok(session(s));
   }
   if (m[2] && method === "POST") {
@@ -46,6 +50,8 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
       return problem(422, "validation-failed", "Card data is not accepted; send a payment method token");
     }
     if (s.state === "COMPLETED") return ok(session(s));
+    // One cart is ordered once: a second session of a cart another session already ordered cannot confirm.
+    if (store.carts.get(s.cartId)?.state !== "OPEN") return problem(409, "cart-closed", "The cart is closed");
     if (token === "tok_decline") { s.state = "DECLINED"; return ok(session(s)); }
     if (token === "tok_timeout") { s.state = "PLACING"; s.polls = 0; return ok(session(s), 202); }
     place(ctx, s);
