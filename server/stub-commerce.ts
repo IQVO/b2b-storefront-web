@@ -22,12 +22,12 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
     if (!state.s) return needShopper();
     const cartId = str(body["cartId"]) || state.c || "";
     const cart = store.carts.get(cartId);
-    if (!cart || cart.lines.length === 0 || !cartView(cart, byId).checkoutReadiness.ready) return problem(409, "cart-not-ready", "The cart is not ready for checkout");
+    if (!cart || cart.state !== "OPEN" || cart.lines.length === 0 || !cartView(cart, byId).checkoutReadiness.ready) return problem(409, "cart-not-ready", "The cart is not ready for checkout");
     const shopper = store.shoppers.get(state.s);
     const addressId = str(body["shipToAddressId"]);
     if (!shopper?.addresses.some((_, i) => `addr-${shopper.shopperId}-${i + 1}` === addressId)) return problem(422, "validation-failed", "Unknown saved address");
     const total = cartView(cart, byId).estimate.totalMinor;
-    const s = { sessionId: nextId(store, "sess"), cartId, shopperId: state.s, shipToAddressId: addressId, state: "OPEN", totalMinor: total, orderId: null, polls: 0, version: 1 };
+    const s = { sessionId: nextId(store, "sess"), cartId, shopperId: state.s, shipToAddressId: addressId, state: "OPEN", totalMinor: total, orderId: null, polls: 0, version: 1, cartVersion: cart.version };
     store.sessions.set(s.sessionId, s);
     ctx.setState.k = s.sessionId;
     return ok(session(s), 201);
@@ -37,7 +37,11 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
   const s = store.sessions.get(decodeURIComponent(m[1] ?? ""));
   if (!s) return problem(404, "not-found", "Checkout session not found");
   if (!m[2] && method === "GET") {
-    if (s.state === "PLACING" && ++s.polls >= 2) place(ctx, s);
+    // A placement in doubt whose cart was ordered meanwhile (through another session) never places a second order.
+    if (s.state === "PLACING" && ++s.polls >= 2) {
+      if (store.carts.get(s.cartId)?.state === "OPEN") place(ctx, s);
+      else s.state = "EXPIRED";
+    }
     return ok(session(s));
   }
   if (m[2] && method === "POST") {
@@ -46,6 +50,8 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
       return problem(422, "validation-failed", "Card data is not accepted; send a payment method token");
     }
     if (s.state === "COMPLETED") return ok(session(s));
+    // One cart is ordered once: a second session of a cart another session already ordered cannot confirm.
+    if (store.carts.get(s.cartId)?.state !== "OPEN") return problem(409, "cart-closed", "The cart is closed");
     if (token === "tok_decline") { s.state = "DECLINED"; return ok(session(s)); }
     if (token === "tok_timeout") { s.state = "PLACING"; s.polls = 0; return ok(session(s), 202); }
     place(ctx, s);
@@ -54,9 +60,15 @@ export function checkoutRoutes(ctx: Ctx): Reply | null {
   return null;
 }
 
-function place(ctx: Ctx, s: { cartId: string; shopperId: string; state: string; orderId: string | null; totalMinor: number }): void {
+function place(ctx: Ctx, s: { cartId: string; shopperId: string; state: string; orderId: string | null; totalMinor: number; cartVersion: number }): void {
   const { store } = ctx;
   const cart = store.carts.get(s.cartId);
+  // The session priced the cart as it was when it opened: a cart changed since then is re-quoted, never placed
+  // with its new lines and the old total (checkout's REQUOTE_REQUIRED, which the web tells the shopper about).
+  if (cart?.version !== s.cartVersion) {
+    s.state = "REQUOTE_REQUIRED";
+    return;
+  }
   const offer = cart ? selectedOffer(cart) : undefined;
   const lineNos = (cart?.lines ?? []).map((_, i) => i + 1);
   // customer-ordering stores the promise as instants with the destination's zone; the cart quoted calendar days.
