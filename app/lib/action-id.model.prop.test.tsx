@@ -1,4 +1,4 @@
-import { act, renderHook, type RenderHookResult } from "@testing-library/react";
+import { act, cleanup, renderHook, type RenderHookResult } from "@testing-library/react";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { P_STATEFUL, longPropTimeout } from "~/test/fc.ts";
@@ -112,8 +112,11 @@ describe("action id (model-based)", () => {
     await fc.assert(
       fc.property(fc.commands(cmds, { maxCommands: 30, size: "max" }), (c) => {
         const hook = renderHook(() => useActionId());
-        fc.modelRun(() => ({ model: { inFlight: null, used: new Set<string>() }, real: { hook, api: hook.result.current } }), c);
-        hook.unmount();
+        try {
+          fc.modelRun(() => ({ model: { inFlight: null, used: new Set<string>() }, real: { hook, api: hook.result.current } }), c);
+        } finally {
+          cleanup(); // unmount AND detach the container every case (PBT.md "Nightly memory")
+        }
       }),
       P_STATEFUL,
     );
@@ -131,8 +134,11 @@ describe("action id (model-based)", () => {
       fc.property(fc.commands(cmds, { maxCommands: 25, size: "max" }), (c) => {
         const hook = renderHook(({ r }: { r: unknown }) => useRenewedActionId(r), { initialProps: { r: undefined as unknown } });
         const id = hook.result.current;
-        fc.modelRun(() => ({ model: { id, seen: undefined, ids: new Set([id]) }, real: { hook } }), c);
-        hook.unmount();
+        try {
+          fc.modelRun(() => ({ model: { id, seen: undefined, ids: new Set([id]) }, real: { hook } }), c);
+        } finally {
+          cleanup(); // unmount AND detach the container every case (PBT.md "Nightly memory")
+        }
       }),
       P_STATEFUL,
     );
