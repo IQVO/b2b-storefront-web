@@ -8,3 +8,7 @@ test-results/
 .claude/settings.local.json
 .DS_Store
 __pycache__/
+
+# StrykerJS mutation reports, incremental baseline and sandbox (see MUTATION.md)
+reports/
+.stryker-tmp/

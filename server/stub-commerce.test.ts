@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
-import { accountRoutes, checkoutRoutes } from "./stub-commerce.ts";
+import { beforeAll, describe, expect, it } from "vitest";
+import { accountRoutes, checkoutRoutes, orderRoutes } from "./stub-commerce.ts";
 import { cartRoutes, type Ctx, type Reply, type State } from "./stub.ts";
 import { newStore } from "./stub-state.ts";
 
@@ -62,5 +62,45 @@ describe("stub checkout: one cart is ordered once", () => {
     expect([confirmed["state"], confirmed["orderId"]]).toEqual(["REQUOTE_REQUIRED", null]);
     expect(store.orders.size).toBe(orders);
     expect(body(send("GET", `/carts/${cartId}`))["state"]).toBe("OPEN");
+  });
+});
+
+describe("stub commerce routes answer only their own method and path", () => {
+  // Its own session and order, made in a hook: under StrykerJS a test runs alone, without the journeys above.
+  beforeAll(() => {
+    send("POST", "/shoppers", { email: "routes@example.test", savedAddresses: [{ line1: "1 Main St", postalCode: "78701" }] });
+    const { cartId, address } = readyCart();
+    const s = body(send("POST", "/checkout", { cartId, shipToAddressId: address }));
+    send("POST", `/checkout/${String(s["sessionId"])}/confirmations`, { paymentMethodToken: "tok_visa" });
+  });
+  const route = (method: string, path: string) => {
+    const url = new URL(`http://stub.local${path}`);
+    const ctx: Ctx = { store, method, path: url.pathname, url, origin: "http://stub.local", body: {}, state: { ...state }, setState: {} };
+    return checkoutRoutes(ctx) ?? orderRoutes(ctx) ?? accountRoutes(ctx);
+  };
+  it.each([
+    ["GET", "/checkout"],
+    ["GET", "/checkout/sess-1/confirmations"],
+    ["POST", "/checkout/sess-1"],
+    ["POST", "/checkout/sess-1/confirmations/x"],
+    ["GET", "/x/checkout/sess-1"],
+    ["POST", "/orders"],
+    ["GET", "/orders/ord-1/cancellations"],
+    ["POST", "/orders/ord-1"],
+    ["GET", "/orders/ord-1/cancellations/x"],
+    ["GET", "/x/orders/ord-1"],
+    ["GET", "/shoppers"],
+    ["GET", "/sessions"],
+    ["POST", "/me"],
+    ["GET", "/me/addresses"],
+  ])("%s %s is not theirs (null: the handler answers 404)", (method, path) => {
+    // Real ids from the journeys above, so a wrong match would find them and answer something.
+    const real = path.replace("sess-1", [...store.sessions.keys()][0] ?? "").replace("ord-1", [...store.orders.keys()][0] ?? "");
+    expect(route(method, real)).toBeNull();
+  });
+
+  it("an unknown session or order is a 404 problem", () => {
+    expect(route("GET", "/checkout/sess-none")?.status).toBe(404);
+    expect(route("GET", "/orders/ord-none")?.status).toBe(404);
   });
 });
