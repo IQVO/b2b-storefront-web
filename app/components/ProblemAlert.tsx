@@ -15,7 +15,9 @@ export function problemMessage(error: unknown): string {
     }
     if (error.status === 504) return "That took too long. Nothing was changed; please try again.";
     if (error.status === 503) return "The store is temporarily unavailable. Please try again shortly.";
-    return error.problem?.detail ?? error.problem?.title ?? "The request could not be completed.";
+    // An empty or whitespace-only detail or title (valid per the schema) must not render a blank alert.
+    const text = [error.problem?.detail, error.problem?.title].find((t) => t?.trim());
+    return text ?? "The request could not be completed.";
   }
   return "Something went wrong. Please try again.";
 }

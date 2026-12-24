@@ -34,6 +34,12 @@ describe("destination cookie", () => {
   });
   it("cleans the typed ZIP and writes the cookie in the browser", () => {
     expect(cleanZip(" 78701<script> ")).toBe("78701SCRIP");
+    // Shrunk counterexamples from destination.prop.test.ts: cutting at 10 characters must not leave a trailing space,
+    // else cleanZip is not idempotent and the sf_dest cookie does not read back as the destination that was saved.
+    expect(cleanZip("Aa 0 -- - A ")).toBe("AA 0 -- -");
+    expect(cleanZip(cleanZip("AAa0a0--  A"))).toBe(cleanZip("AAa0a0--  A"));
+    const d = destinationOf("AAa0a0--  A");
+    expect(readDestination(destinationCookie(d!).split(";")[0])).toEqual(d);
     expect(saveDestination("78702")).toEqual({ zip: "78702", prefix: "787" });
     expect(document.cookie).toContain("sf_dest=");
     expect(saveDestination("1")).toBeNull();

@@ -22,7 +22,7 @@ A frontend has no database or broker to integration-test; what protects it is a 
 | Chart | `helm`, bash and Python | `charts/b2b-storefront-web/tests/` | `render_test.sh`, `test_service_selectors.py` | no |
 | Agent harness | Python | `scripts/harness/` | `guide_lint.py`, `repo_lint.py`, `test_hook.py`, `test_red_issue.py`, `test_repo_lint.py` | no |
 
-There are no contract tests against the BFF's OpenAPI document, no mutation testing and no visual regression. Contract drift is instead caught by the stub, which enforces the upstream rules (see below).
+Property, model-based and mutation tests are described below. There are no contract tests against the BFF's OpenAPI document and no visual regression. Contract drift is instead caught by the stub, which enforces the upstream rules (see below).
 
 ## Running
 
@@ -76,6 +76,7 @@ Rules from the repo's own guide (`.claude/skills/how-to-test/SKILL.md`): a bundl
 | `security.spec.ts` | strict CSP | the header has `default-src 'none'`, a nonce `script-src`, no `unsafe-inline`/`unsafe-eval`, `frame-ancestors 'none'`; seven pages load with no CSP console violation |
 | `security.spec.ts` | department illustrations | served by this origin as `image/svg+xml` |
 | `security.spec.ts` | in-doubt payment | the "Time out" scenario shows "placing your order" and then settles on the confirmation |
+| `live-business.spec.ts` | the business purchase on the live network | skipped unless `E2E_LIVE=1` (`npm run e2e:live:business`); bulk quote, quick order of three real items through the quote's button, cart, delivery choice, Approve checkout, order id and promise window |
 | `live-purchase.spec.ts` | buy on the live network | skipped unless `E2E_LIVE=1`; product, promise, registration, delivery choice, Approve checkout, same promise window on confirmation and order detail |
 
 Shared steps (`addToCart`, `register`, `signIn`, `chooseDelivery`, `checkout`, `seePromise`) live in `e2e/steps.ts`.
@@ -96,6 +97,20 @@ Shared steps (`addToCart`, `register`, `signIn`, `chooseDelivery`, `checkout`, `
 
 URLs: `/`, `/search?q=mug`, `/products/item-kettle`, `/cart`. `LHCI_FORM_FACTOR=desktop` switches to the desktop preset; CI runs mobile first and desktop second, and uploads `.lighthouseci` as the `lighthouse-reports` artifact. Reports are written to `.lighthouseci/mobile` or `.lighthouseci/desktop`.
 
+## Property, model-based and mutation tests
+
+`PBT.md` classifies every module and lists its fast-check tests, following the fleet rule
+`.claude/rules/fleet/property-and-fuzz-testing.md`; its section "Model-based coverage" names the stateful modules (class A)
+and their model-based tests: `cart-session.prop.test.ts`, `shopper.model.prop.test.ts`, `action-id.model.prop.test.tsx` and `server/stub.model.prop.test.ts` run random command sequences against an independent model and check every
+result and invariant, with a coverage check that every command ran. The `*.prop.test.*` files run inside `npm test`;
+`make prop` / `npm run test:prop` runs them alone, and the CI job `prop-fuzz` runs them at 2000 cases per property (`FC_RUNS=2000`).
+
+Mutation testing is StrykerJS with `@stryker-mutator/vitest-runner` (`stryker.config.json`, `MUTATION.md`):
+`npm run test:mutation` runs it incrementally, `npx stryker run --force` runs every mutant. On a pull request the
+`mutation-shard` jobs run four incremental shards (`stryker.shard.config.mjs`: client, session, lib, server) and the
+`mutation` job fails when their total score drops below `thresholds.break` (92); `.github/workflows/mutation-weekly.yml`
+runs the full set every week.
+
 ## CI jobs (`.github/workflows/ci.yml`)
 
 Runs on pushes and pull requests to `develop` and `main`.
@@ -110,6 +125,8 @@ Runs on pushes and pull requests to `develop` and `main`.
 | `e2e` | yes | `npx playwright install --with-deps chromium`, `npm run e2e` with `CI=true`; uploads `playwright-report` and `test-results` on failure |
 | `docker-build` | yes | `docker build -t b2b-storefront-web:ci .` (which re-runs the bundle sensor inside the build) |
 | `helm-lint` | no | pull requests only: `ct lint` and `helm lint` with each `charts/b2b-storefront-web/ci/*.yaml` |
+| `prop-fuzz` | no | `npm run test:prop` with `FC_RUNS=2000` |
+| `mutation-shard`, `mutation` | no | pull requests only: four incremental StrykerJS shards, then the total score against `thresholds.break` |
 | `chart-tests` | no | every `charts/b2b-storefront-web/tests/*.sh` and `test_*.py`; a test printing `SKIP` fails the job |
 
 Other workflows: `codeql.yml` (code scanning), `ai-review.yml` and `docs.yml` (builds this site on pull requests, deploys on push to `main`). The documentation build is separate from the required checks.

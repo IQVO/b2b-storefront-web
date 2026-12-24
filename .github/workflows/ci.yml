@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "26"
           cache: npm
@@ -44,6 +44,85 @@ jobs:
       - run: npm run check:api
       - run: npm run test:coverage
       - run: npm run build
+
+  # Property-based tests (fast-check, *.prop.test.ts[x]) at 10x the case count of `npm test`.
+  # They also run inside `web` (coverage) at the default 200; this job is the deeper pass (see PBT.md).
+  # A failure prints fast-check's seed and the shrunk counterexample: replay with FC_SEED=<seed> npm run test:prop.
+  prop-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Property tests (FC_RUNS=2000)
+        env:
+          FC_RUNS: "2000"
+        run: npm run test:prop -- --reporter=default
+
+  # Mutation testing (StrykerJS, fleet standard section 4; see MUTATION.md): how many small bugs in app/ and the
+  # server's logic the tests notice. Incremental: only mutants in changed code (or covered by changed tests) are
+  # re-tested against the result cached for this branch, else develop's (refreshed by mutation-weekly.yml).
+  # Four shards (stryker.shard.config.mjs, scripts/mutation-shards.mjs) keep a cold first run well inside 30
+  # minutes; the `mutation` job adds them up.
+  mutation-shard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [client, session, lib, server]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Restore the incremental mutation result (this branch, else develop)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-incremental-${{ matrix.shard }}-${{ github.head_ref }}-${{ github.run_id }}
+          restore-keys: |
+            stryker-incremental-${{ matrix.shard }}-${{ github.head_ref }}-
+            stryker-incremental-develop-
+      - run: npx stryker run stryker.shard.config.mjs --incremental
+        env:
+          STRYKER_SHARD: ${{ matrix.shard }}
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: mutation-report-${{ matrix.shard }}
+          path: reports/mutation/
+          if-no-files-found: ignore
+
+  # BLOCKING: the TOTAL score of the shards must stay at or above thresholds.break in stryker.config.json.
+  mutation:
+    if: always() && github.event_name == 'pull_request'
+    needs: mutation-shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every shard finished
+        if: needs.mutation-shard.result != 'success'
+        run: |
+          echo "::error::a mutation shard did not finish: ${{ needs.mutation-shard.result }}"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-report-*
+          path: reports
+      - name: Total mutation score against thresholds.break
+        run: node scripts/mutation-score.mjs reports/mutation-report-*/mutation.json
 
   # File-length budget: at most 300 lines of code per production TypeScript
   # file (oxlint eslint/max-lines; comments and blank lines are not counted;
@@ -74,7 +153,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
       # A PR whose only .ts changes are ignored by .oxlintrc.file-length.json (docs/**, *.d.ts, tests) must
@@ -112,7 +191,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "26"
           cache: npm
@@ -127,7 +206,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "26"
           cache: npm
@@ -154,7 +233,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "26"
           cache: npm
@@ -244,3 +323,45 @@ jobs:
               exit 1
             fi
           done
+
+  # ============================================================
+  # CLASSIFICATION: MERGE GATE (aggregate verdict)
+  # ============================================================
+  # One verdict over every job that guards a merge or a publish. The publish jobs depend on this
+  # job alone, so a new sensor is added to `needs` here once and the publish gate follows.
+  # A job that did not run by design (helm-lint, spec-breaking and trivy-scan are PR-only)
+  # counts as passed; a failed or cancelled one fails the gate with a line naming it. `if:
+  # always()` is what makes the gate report instead of being skipped when a sensor is red.
+  # The scheduled jobs (scheduled.yml) are not part of it: they report through `harness:red`.
+  ci-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs:
+      - guide-lint
+      - web
+      - prop-fuzz
+      - mutation-shard
+      - mutation
+      - pinned-contracts
+      - file-length
+      - no-network-url-in-bundle
+      - lighthouse-budgets
+      - e2e
+      - docker-build
+      - helm-lint
+      - chart-tests
+    steps:
+      - name: Every needed job passed or was skipped by design
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          bad=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key)=\(.value.result)"' <<<"$NEEDS")
+          if [ -n "$bad" ]; then
+            while IFS= read -r line; do
+              echo "::error::${line%%=*} finished ${line#*=}: open that job's log; this gate only aggregates."
+            done <<<"$bad"
+            exit 1
+          fi
+          echo "All needed jobs passed or were skipped by design."

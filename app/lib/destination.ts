@@ -14,7 +14,7 @@ export function postalPrefixOf(postalCode: string): string {
 
 /** The ZIP as the shopper typed it, reduced to postal-code characters (kept for display only). */
 export function cleanZip(zip: string): string {
-  return zip.toUpperCase().replace(/[^A-Z0-9 -]/g, "").trim().slice(0, 10);
+  return zip.toUpperCase().replace(/[^A-Z0-9 -]/g, "").trim().slice(0, 10).trim();
 }
 
 export interface Destination {
