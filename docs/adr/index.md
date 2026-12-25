@@ -23,3 +23,4 @@ immutable; a changed decision gets a new ADR that supersedes the old one. The
 | [0007](/docs/adr/0007-adopt-the-fleet-rest-api-guideline) | Adopt the fleet REST API guideline | Accepted. Design source: the fleet REST API guideline (warehouse-docs STANDARD.md) and the b2b-storefront-bff cutover. |
 | [0008](/docs/adr/0008-cart-id-query-parameter) | `/cart` and `/checkout` accept a `cartId` query parameter | Accepted. Design source: b2b-storefront-bff ADR 0008 (MCP surface, the `continue_url` hand-off). |
 | [0009](/docs/adr/0009-quick-order-and-bulk-quote-pages) | Quick order and bulk quote pages | Accepted. Pairs with b2b-storefront-bff ADR 0008. |
+| [0010](/docs/adr/0010-observability) | Server-side observability with OpenTelemetry | Accepted. Design source: the fleet observability standard v2. |

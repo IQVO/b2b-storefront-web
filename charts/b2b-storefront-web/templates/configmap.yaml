@@ -15,3 +15,4 @@ data:
   BFF_URL: {{ .Values.config.bffUrl | quote }}
   PORT: {{ .Values.config.port | quote }}
   COOKIE_SECURE: {{ .Values.config.cookieSecure | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}

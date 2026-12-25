@@ -99,7 +99,7 @@ Raise `replicaCount`. Replicas are interchangeable (no sticky sessions are neede
 kubectl -n warehouse-systems logs deploy/b2b-storefront-web
 ```
 
-The server logs `b2b-storefront-web listening on :<port> (BFF <origin>)` at boot, and `console.error` of a render error message after the shell was sent (`app/entry.server.tsx`). There is no access log and no metrics endpoint; rely on the gateway's logs for traffic.
+The server writes one JSON line per request (route template, status, duration, `request_id`, `trace_id`), plus the boot line and errors; `/healthz` and `/readyz` are not logged. Traces and metrics (`http.server.request.duration`, Node runtime) go to the OTLP collector ([ADR 0010](/docs/adr/0010-observability)); search Tempo by the log line's `trace_id`.
 
 ## Failure modes
 

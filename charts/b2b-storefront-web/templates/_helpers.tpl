@@ -94,7 +94,7 @@ always talks to a real b2b-storefront-bff) and none of the variables the chart
 renders itself (the same variable is never set twice).
 */}}
 {{- define "b2b-storefront-web.requireCleanExtraEnv" -}}
-{{- $owned := list "BFF_URL" "PORT" "COOKIE_SECURE" -}}
+{{- $owned := list "BFF_URL" "PORT" "COOKIE_SECURE" "LOG_LEVEL" "ENVIRONMENT" "SERVICE_VERSION" "OTEL_SERVICE_NAME" "OTEL_EXPORTER_OTLP_ENDPOINT" -}}
 {{- range .Values.extraEnv -}}
 {{- $name := toString .name -}}
 {{- if eq $name "STOREFRONT_STUB" -}}
