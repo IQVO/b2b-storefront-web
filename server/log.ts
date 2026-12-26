@@ -38,9 +38,18 @@ export const log = {
   error: (msg: string, fields?: Fields) => write("error", msg, fields),
 };
 
-/** The loggable part of a thrown value: its class and a sanitised message, never the stack or the value itself. */
+/**
+ * The loggable part of a thrown value: its class and a sanitised message, never the stack or the value itself.
+ * Messages that quote data are replaced or masked: parse errors quote the parsed body, an ApiError carries the
+ * upstream problem's text, and runtime errors quote offending values in double quotes.
+ */
 export function errorFields(error: unknown): { error_type: string; error: string } {
-  return error instanceof Error
-    ? { error_type: error.name, error: sanitise(error.message) }
-    : { error_type: typeof error, error: "non-Error thrown" };
+  if (!(error instanceof Error)) return { error_type: typeof error, error: "non-Error thrown" };
+  return { error_type: error.name, error: sanitise(describe(error)) };
+}
+
+function describe(error: Error): string {
+  if (error.name === "SyntaxError") return "invalid syntax in parsed data";
+  if (error.name === "ApiError") return `HTTP ${Number((error as Error & { status?: unknown }).status) || "error"}`;
+  return error.message.replace(/\/\/[^/\s"']*@/g, "//").replace(/"[^"]*"/g, '"…"');
 }
