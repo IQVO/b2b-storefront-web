@@ -67,6 +67,18 @@ config:
   port: 3000                        # PORT (must equal service.targetPort)
   # COOKIE_SECURE: "true" marks the state cookie Secure (serve over HTTPS).
   cookieSecure: "false"
+  # LOG_LEVEL: debug, info, warn or error.
+  logLevel: "info"
+
+# Deployment environment, exported as the deployment.environment.name OTel resource attribute.
+environment: "local"
+
+# OpenTelemetry (ADR 0010): the SSR server exports traces and metrics over OTLP/gRPC. Disabling it stops the
+# export only; an unreachable collector never fails a request. Sampling: OTEL_TRACES_SAMPLER through extraEnv.
+otel:
+  enabled: true
+  endpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+  serviceName: "b2b-storefront-web"
 
 # Extra env vars appended to the web container as a raw list. The chart
 # refuses STOREFRONT_STUB (the in-memory stub BFF is for local CI/demos only,

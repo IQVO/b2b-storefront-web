@@ -78,6 +78,15 @@ grep -q '^  BFF_URL: "http://b2b-storefront-bff.example.invalid"' <<<"$configmap
 grep -q '^  PORT: "3000"' <<<"$configmap" || fail "the ConfigMap does not carry PORT"
 [[ "$(env_value "$full_deployment" COOKIE_SECURE)" == "true" ]] || fail "COOKIE_SECURE must follow config.cookieSecure"
 
+# Observability (ADR 0010): on by default, off switches the export only.
+[[ "$(env_value "$web_deployment" OTEL_EXPORTER_OTLP_ENDPOINT)" == "http://otel-collector.observability.svc.cluster.local:4317" ]] \
+  || fail "OTEL_EXPORTER_OTLP_ENDPOINT must default to the cluster collector"
+[[ "$(env_value "$web_deployment" OTEL_SERVICE_NAME)" == "b2b-storefront-web" ]] || fail "OTEL_SERVICE_NAME is not rendered"
+[[ "$(env_value "$web_deployment" SERVICE_VERSION)" != "" ]] || fail "SERVICE_VERSION is not rendered"
+[[ "$(env_value "$web_deployment" LOG_LEVEL)" == "info" ]] || fail "LOG_LEVEL must default to info"
+no_otel="$(helm template "$release" "$chart_dir" "${base[@]}" --set otel.enabled=false --show-only templates/deployment.yaml)"
+if grep -q 'OTEL_EXPORTER_OTLP_ENDPOINT' <<<"$no_otel"; then fail "otel.enabled=false must not render the OTLP endpoint"; fi
+
 # Pod hardening, probes and the image tag.
 for want in 'runAsNonRoot: true' 'readOnlyRootFilesystem: true' 'allowPrivilegeEscalation: false' 'type: RuntimeDefault' 'path: /healthz' 'path: /readyz'; do
   grep -q -- "$want" <<<"$web_deployment" || fail "the web Deployment lacks '$want'"

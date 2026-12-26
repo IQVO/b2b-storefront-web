@@ -14,7 +14,7 @@ b2b-storefront-web is one Node process plus a build step, so configuration lives
 | `process.env` in `server/index.ts` and `app/lib/api.server.ts` | when `node server/index.ts` starts (and `BFF_URL` again on every SSR loader call) | listen port, the BFF origin, the stub switch |
 | `react-router.config.ts`, `vite.config.ts` | at `npm run build` / `npm run dev` | SSR on, the `~` alias, source maps off; no environment variables |
 | `app/csp.ts` | per HTML response | the Content-Security-Policy and the other security headers (code, not configuration) |
-| `charts/b2b-storefront-web/values.yaml` | at `helm install/upgrade` | renders the three server variables, the Service, probes, resources, security context |
+| `charts/b2b-storefront-web/values.yaml` | at `helm install/upgrade` | renders the server variables, the Service, probes, resources, security context |
 
 ## Build-time environment variables
 
@@ -31,6 +31,11 @@ There is a single binary, the Node server started by `npm start` (`node server/i
 | `BFF_URL` | `http://127.0.0.1:8080` | **yes in a deployment** (the chart refuses to render without `config.bffUrl`); the code default only suits local development | `server/index.ts` line 11 (the `/api/b2b-storefront` proxy), `app/lib/api.server.ts` line 9 (`serverBase()` for every SSR loader) | Origin of the b2b-storefront-bff, the only backend. The loaders call `<BFF_URL>/api/b2b-storefront/...` (a trailing slash is trimmed); the proxy forwards `/api/b2b-storefront` and `/api/b2b-storefront/*` to it. With `STOREFRONT_STUB=1` the server overwrites it with its own loopback origin (`http://127.0.0.1:<PORT>`) at boot. Server only: never in the client bundle |
 | `PORT` | `3000` | no | `server/index.ts` line 10 | Listen port, parsed with `Number(...)`. The chart requires it to equal `service.targetPort` |
 | `STOREFRONT_STUB` | unset | no | `server/index.ts` line 12 | Exactly `1` serves the in-memory stub BFF (`server/stub*.ts`) under `/api/b2b-storefront` instead of proxying. For CI, Lighthouse and demos; the chart refuses to render it |
+| `LOG_LEVEL` | `info` | no | `server/log.ts` | `debug`, `info`, `warn` or `error` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset (no export) | no | `server/telemetry.ts` | OTLP/gRPC collector for traces and metrics |
+| `OTEL_SERVICE_NAME` | the repository name | no | `server/telemetry.ts`, `server/log.ts` | `service.name` |
+| `SERVICE_VERSION` | `dev` | no | `server/telemetry.ts` | `service.version` |
+| `ENVIRONMENT` | `local` | no | `server/telemetry.ts` | `deployment.environment.name` |
 
 Notes:
 
@@ -45,6 +50,9 @@ Notes:
 | `config.bffUrl` | `""` (**required**; render fails naming it) | becomes `BFF_URL`. In-cluster: `http://b2b-storefront-bff.warehouse-systems.svc.cluster.local:8080` |
 | `config.port` | `3000` | becomes `PORT`; must equal `service.targetPort` or the render fails |
 | `config.cookieSecure` | `"false"` | becomes `COOKIE_SECURE` (not read by this repo's code, see above) |
+| `config.logLevel` | `"info"` | becomes `LOG_LEVEL` |
+| `environment` | `"local"` | becomes `ENVIRONMENT` |
+| `otel.enabled` / `otel.endpoint` / `otel.serviceName` | `true` / the cluster collector on `:4317` / the chart name | become the `OTEL_*` variables; disabled renders no endpoint |
 | `extraEnv` | `[]` | extra env entries; the chart refuses `STOREFRONT_STUB` and any variable it renders itself |
 | `replicaCount` | `1` | |
 | `image.repository` / `image.tag` / `image.pullPolicy` | `warehouse/b2b-storefront-web` / `""` (= `v` + `appVersion`) / `IfNotPresent` | |

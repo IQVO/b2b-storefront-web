@@ -1,12 +1,23 @@
 import { PassThrough, type Readable } from "node:stream";
 import { constants, createBrotliCompress, createGzip } from "node:zlib";
 import { createReadableStreamFromReadable } from "@react-router/node";
+import { trace } from "@opentelemetry/api";
 import { isbot } from "isbot";
 import { renderToPipeableStream } from "react-dom/server";
-import { ServerRouter, type EntryContext } from "react-router";
+import { isRouteErrorResponse, ServerRouter, type EntryContext } from "react-router";
+import { errorFields, log } from "../server/log.ts";
 import { contentSecurityPolicy, newNonce, SECURITY_HEADERS } from "./csp.ts";
 
 export const streamTimeout = 5_000;
+
+/** Loader and render errors as structured logs on the request's span (ADR 0010); never the URL or the stack. */
+export function handleError(error: unknown, { request }: { request: Request }): void {
+  if (request.signal.aborted) return;
+  if (isRouteErrorResponse(error)) return log.debug("route error", { status: error.status });
+  const fields = errorFields(error);
+  trace.getActiveSpan()?.recordException({ name: fields.error_type, message: fields.error });
+  log.error("ssr error", fields);
+}
 
 /**
  * The HTML document is on every page's critical path (LCP budget, ADR 0005): compress it like the static
@@ -55,7 +66,7 @@ export default function handleRequest(
       },
       onError(error: unknown) {
         status = 500;
-        if (shellRendered) console.error(error instanceof Error ? error.message : "render error");
+        if (shellRendered) log.error("render error", errorFields(error));
       },
     });
     setTimeout(abort, streamTimeout + 1000);

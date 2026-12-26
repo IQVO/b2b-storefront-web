@@ -61,6 +61,7 @@ npm run build && npm run start:stub
 | Variable | Where | Meaning |
 |---|---|---|
 | `BFF_URL` | server only | Origin of b2b-storefront-bff. SSR loaders call it; `npm start` also proxies `/api/b2b-storefront` to it. Never in the client bundle. |
+| `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT` | server only | Log level; OTLP/gRPC collector for traces and metrics (unset: no export). See ADR 0010. |
 | `PORT` | server | Listen port (default 3000). |
 | `STOREFRONT_STUB` | server | `1` serves the stub BFF under `/api/b2b-storefront` (CI, demos). |
 
@@ -146,7 +147,7 @@ See `HARNESS.md`.
 
 ## Architecture Decision Records
 
-Seven ADRs live in [`docs/adr/`](docs/adr/):
+The ADRs live in [`docs/adr/`](docs/adr/):
 
 - [0001 — React Router 7 framework SSR](docs/adr/0001-react-router-7-framework-ssr.md)
 - [0002 — BFF-only API access and the state cookie](docs/adr/0002-bff-only-and-state-cookie.md)
@@ -155,3 +156,4 @@ Seven ADRs live in [`docs/adr/`](docs/adr/):
 - [0005 — CI sensors and the stub BFF](docs/adr/0005-ci-sensors-and-stub-bff.md)
 - [0006 — promise windows in the destination's time zone](docs/adr/0006-promise-windows-in-the-destination-time-zone.md)
 - [0007 — adopt the fleet REST API guideline](docs/adr/0007-adopt-the-fleet-rest-api-guideline.md)
+- [0010 — server-side observability](docs/adr/0010-observability.md)
