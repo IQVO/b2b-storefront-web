@@ -73,7 +73,7 @@ export async function callRaw<T>(path: string, o: CallOptions = {}): Promise<Cal
   if (!res.ok) {
     const err = new ApiError(res.status, parseProblem(text));
     // 409 idempotency-key-reused is a bug in the page (one key reused for a different request), never retried.
-    if (res.status === 409 && err.slug === "idempotency-key-reused") console.error("idempotency-key-reused: a key was reused for a different request", method, path);
+    if (res.status === 409 && err.slug === "idempotency-key-reused") console.error("idempotency-key-reused: a key was reused for a different request", method, path.split("?")[0]);
     throw err;
   }
   const data = (text ? JSON.parse(text) : null) as T;
